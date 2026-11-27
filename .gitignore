@@ -1,0 +1,19 @@
+# Copyrighted textbooks — never commit
+textbooks/
+
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+*.py[oc]
+.venv/
+build/
+dist/
+wheels/
+*.egg-info/
+
+# marimo session cache / editor junk
+__marimo__/
+.nvimlog
+*.png        # only if you want to drop clusters.png; delete this line to keep it
