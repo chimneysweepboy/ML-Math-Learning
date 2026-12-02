@@ -16,4 +16,3 @@ wheels/
 # marimo session cache / editor junk
 __marimo__/
 .nvimlog
-*.png        # only if you want to drop clusters.png; delete this line to keep it
