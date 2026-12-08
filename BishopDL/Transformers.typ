@@ -76,5 +76,116 @@ $
 $
 This is _scaled dot product self-attention_.
 
+#align(center)[
+  #image("999.png", width: 350pt)
+]
+
 === Multi-head attention
-There might be multiple patterns of attention that are relevant at the same time, so to avoid averaging over these effects we can use multiple attention heads in parallel. This will consist of identically structured copied of the single head with independent parameters.
+There might be multiple patterns of attention that are relevant at the same time, so to avoid averaging over these effects we can use multiple attention heads in parallel. This will consist of identically structured copied of the single head with independent learnable parameters.
+
+With $upright(H)_(h) = "Attention"(upright(Q)_(h),upright(K)_(h),upright(V)_(h))$, for $h = 1,...,H$.
+
+Heads are concatenated into a single matrix, linearly transformed with $upright(W)^(upright(o))$.
+
+$ upright(Y)(upright(X)) = "Concat"[upright(H_(1)),...,upright(H)_(H)]upright(W)^(upright(o)) $
+- $upright(W)^(upright(o))$ is weight matrix for weighting and recombining the heads.
+
+#align(center)[
+  #image("998.png", width: 270pt)
+]
+
+=== Transformer layers
+Multi-head self-attention is the core part of a transformer network. To improve training efficiency we can introduce residual connections that bypass the multi-head structure, so input and output dimension must be the same, $N times D$. This is followed by layer normalisation which also improves training efficiency.
+$ upright(Z) = "Layernorm"[upright(Y(X) + X)] $
+Sometimes layer norm is replaced by a pre-norm where the normalisation layer is applied before the multi-head self-attention which can be more effective for optimisation.
+$ upright(Z) = upright(Y(X')) $
+- With $upright(X') = "Layernorm"[upright(X)]$
+
+The output vectors are constrained to the subspace spanned by the input vectors, limiting the expressivity of the attention layer. Can enhance the flexibility by post processing with a standard non-linear NN with $D$ inputs and outputs, called $"MLP"[dot]$ meaning multi-layer perceptron.
+
+To preserve the transformers ability to process sequences of varying lengths, the same shared network is applied to each of the output vectors. Also this can be improved further by using a residual connection. Leading to:
+$ tilde(upright(X)) = "LayerNorm"[upright("MLP")[upright(Z)] + upright(Z)] $
+
+#align(center)[
+  #image("997.png", width: 100pt)
+]
+
+Again can use pre-norm:
+$ tilde(upright(X)) = upright("MLP")(upright(Z')) + upright(Z) $
+
+=== Computational complexity
+Attention layer has $N$ input and output vectors of length $D$, so a fully connected NN would have $cal(O)(N^(2) D^(2))$ parameters, with the computation cost of one forward pass being of the same order.
+
+For an attention layer, with $D_(upright(k)) tilde.eq D_(upright(v)) tilde.eq D$, the number of parameters will be $cal(O)(D^(2))$. With $N$ input tokens, the computational steps for evaluating dot products in self-attention layer is $cal(O)(N^(2)D)$. The subsequent NN layer has $D$ inputs and outputs, so has cost of $cal(O)(D^(2)))$. Since it is shared across tokens, has complexity linear in $N$, so overall cost is $cal(O)(N D^(2))$. So depending upon the sizes of $N$ and $D$, either the transformer layer or the MLP can dominate the computational cost.
+
+=== Positional encoding
+See positional encoding folder.
+
+== Natural language
+First we have to convert words into a numerical representation suitable for NNs. Through a process called word embedding we can map words into a lower dimensional space where each word is represented as a dense vector of usually a few hundred dimensions.
+
+=== Word embedding
+Embedding process can be defined with matrix $upright(E)$ of size $D times K$ ($D$ is dimensionality of embedding space and $K$ is dimensionality of dictionary). For each one-hot encoded input $upright(x)_(n)$ we can calculate corresponding embedding vector:
+$ upright(v)_(n) = upright(E) upright(x)_(n) $
+
+In word2vec, a two layer NN is used to do learn this matrix. Build training set of samples which comprise of $M$ adjacent words from a text. Samples are considered independent, and error function is sum of the error for each sample. This has two main variants:
+- Continuous bag of words guesses the missing middle word of a given sequence
+- Skip-grams predicts the surrounding words of a given word
+
+These models are viewed as self-supervised because labels come from the text itself by masking out the relevant parts of a sample.
+
+Once the model is trained, the embedding matrix $upright(E)$ is the transpose of the second-layer weight matrix for the continuous bag of words approach and first layer for skip-grams.
+
+The end result of this is that words that are semantically related are mapped to nearby positions in the embedding space.
+
+The learned embedding space can have an even richer structure than just representing proximity, allowing for simple vector arithmetic for example:
+$ upright(v)("Paris") - upright(v)("France") + upright(v)("Italy") tilde.eq upright(v)("Rome") $
+
+Word embeddings are commonly used in pre-processing, can be regarded as the first layer of a deep NN.
+
+=== Tokenisation
+A fixed dictionary cannot cope with words not in the dictionary or misspelled words, also doesn't take into account punctuation or other types of sequences (like computer code). An alternative approach would be to work with characters instead of words, so dictionary comprises of characters. Downside to this approach is that semantic structure of the language is discarded.
+
+We can combine the benefits of both methods with tokenisation, converting strings of words and punctuation into tokens, including common words, fragments of longer/less common words, and individual characters which can be combined into rarer words.
+- This tokenisation system can also be applied to other modalities entirely such as images.
+
+Byte pair encoding merges characters that often are adjacent then iteratively merges into longer strings.
+- To ensure words aren't merged the second token cannot be a white space.
+#linebreak()
+=== Bag of words
+Joint distribution $p(upright(x_(1)),...,x_(N))$ of an ordered sequence of vectors (such as words) is:
+$ p(upright(x_(1)),...,upright(x)_(N)) = product^(N)_(n = 1)p(upright(x)_(n)) $
+Maximum likelihood solution for this is derived by setting the probabilities to the fraction of times which the word appears in the training set.
+
+The naive Bayes classifier assumes words are independent within each class $cal(C_(k))$ but with a different distribution for each class:
+$ p(upright(x)_(1),...,upright(x)_(N)|cal(C)_(k)) = product^(N)_(n = 1) p(upright(x)_(n)|cal(C)_(k)) $
+
+Given prior class probabilities $p(cal(C)_(k))$, the posterior class probabilities for a new sequence are: $ p(cal(C)_(k)|upright(x_(1)),...,upright(x)_(N)) prop p(cal(C)_(k)) product^(N)_(n = 1) p(upright(x)_(N)|cal(C)_(k)) $
+- A small level of probability is assigned uniformly to avoid zeros.
+
+=== Autoregressive models
+Bag-of-words ignores word order, we can address this with an autoregressive approach.
+
+WLOG we can decompose the distribution over the sequence of words into a product of conditional distributions:
+$ p(upright(x)_(1),...,upright(x)_(N)) = product^(N)_(n = 1) p(upright(x)_(n)|upright(x_(1)),...,upright(x)_(n-1)) $
+- Think of it in terms of $upright(x)_(n) | ...$ not the as that expression as the first term of the sequence
+
+Can simplify this to just take $L$ previous words, with $L=2$
+$
+  p(upright(x)_(1),...,upright(x)_(N)) = p(upright(x_(1)))p(upright(x_(2)|x_(1)))product^(N)_(n = 3) p(upright(x)_(n)|upright(x)_(n - 1),upright(x)_(n - 2))
+$
+
+Models with $L=1$ are called bi-gram models, $L=3$ are called tri-gram, generalises to n-gram.
+
+=== Recurrent neural networks
+Techniques such as $n$-grams scale very poorly with sequence length because they store the full table of conditional distributions. We can scale much more efficiently with parametrised models based on NNs.
+
+A word or group of words can have the same meaning as it shows up throughout the text, so if we can reuse that can share parameters, that would be really handy. To do so we can take inspiration from hiiden markov models, and introduce a hidden variable $upright(z)_(n)$ which is associated with each step $n$ in the sequence. The NN takes in as input both the current word $upright(x)_(n)$, and the current hidden state $upright(z)_(n - 1)$ and produces an output word $upright(y)_(n)$ as well as the next state $upright(z)_(n)$. We chain together copies of this network in which the weight values are shared across the copies, the result is a Recurrent Neural Network.
+
+=== Backprop through time
+For RNNs, during forward prop, the activation values are propagated all the way from the first input in the sequence through to all the output nodes in the sequence, error signals are then backpropagated along the same paths. This is called backpropagation through time.
+
+RNNs are also susceptible to vanishing/exploding gradients, as well as limited long-range dependency. To deal with this we can use additional signal paths that bypass processing steps, allowing information to be remembered over a larger number of time steps. Common examples are Long short-term memory (LSTM) models, and gated recurrent unit (GRU) models. These are also limited, hard to parallelise, complex training, and more compute intensive.
+
+== Transformer language models
+
